@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNHOOK – Risk skoru demosu</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f4f5f7;
+    --surface: #ffffff;
+    --text: #191919;
+    --text-2: #5c5c5c;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.12);
+    --accent: #1b64be;
+    --bar: #257de0;
+    --track: #eceef1;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --serious: #f18a59;
+    --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --text: #efefef;
+      --text-2: #a3a3a3;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #84b9f3;
+      --bar: #338ced;
+      --track: #2a2a2a;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 18px; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    padding: 20px 32px 0;
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px;
+  }
+  header h1 { margin: 0; font-size: 1.7rem; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--text-2); }
+  nav.tabs { display: flex; gap: 8px; padding: 16px 32px 0; }
+  nav.tabs button {
+    font: inherit; font-size: 1.05rem; font-weight: 600;
+    padding: 10px 22px; border-radius: 10px 10px 0 0;
+    border: 1px solid var(--border); border-bottom: none;
+    background: transparent; color: var(--text-2); cursor: pointer;
+  }
+  nav.tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); }
+  main { padding: 0 32px 24px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 0 12px 12px 12px; padding: 24px; }
+  .panel[hidden] { display: none; }
+  .calc { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  @media (max-width: 1000px) { .calc { grid-template-columns: 1fr; } }
+  fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0 0 16px; padding: 12px 16px 8px; }
+  legend { font-weight: 700; padding: 0 6px; font-size: 1.05rem; }
+  .hint { color: var(--text-2); font-size: 0.85rem; margin: 2px 0 8px; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; margin: 6px 0 10px; }
+  .row label { font-size: 0.98rem; }
+  .row output { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 5.5em; text-align: right; }
+  .row input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 28px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .presets span { color: var(--text-2); font-size: 0.9rem; margin-right: 4px; }
+  button.chip, button.action {
+    font: inherit; font-size: 0.95rem; padding: 8px 14px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--page); color: var(--text); cursor: pointer;
+  }
+  button.chip:hover, button.action:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  @media (prefers-color-scheme: dark) { button.primary { color: #0b0b0b; } }
+  select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .warn-inline { color: var(--critical); font-size: 0.85rem; min-height: 1.2em; margin: 0 0 4px; }
+
+  .results { position: sticky; top: 12px; }
+  .score-line { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .score { font-size: 4.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score small { font-size: 1rem; font-weight: 500; color: var(--text-2); display: block; margin-top: 6px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 1.5rem; font-weight: 800; padding: 8px 18px; border-radius: 999px; color: #fff;
+  }
+  .badge .icon { font-size: 1.2rem; }
+  .lv-0 { background: var(--good); }
+  .lv-1 { background: var(--warning); color: #0b0b0b; }
+  .lv-2 { background: var(--serious); color: #0b0b0b; }
+  .lv-3 { background: var(--critical); }
+  .gauge { margin: 18px 0 6px; }
+  .gauge svg { width: 100%; height: auto; display: block; }
+  h2 { font-size: 1.15rem; margin: 18px 0 8px; }
+  .comp { display: grid; grid-template-columns: 13.5em 1fr 6.5em; gap: 10px; align-items: center; margin: 8px 0; }
+  .comp .name { font-size: 0.95rem; }
+  .comp .track { height: 22px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .comp .fill { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; transition: width .15s; }
+  .comp .val { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
+  .total-note { color: var(--text-2); font-size: 0.85rem; }
+
+  .card { border: 2px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-top: 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+  .card p { margin: 6px 0; }
+  .card .steps { margin: 8px 0; padding-left: 1.3em; }
+  .card .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .card .feedback { margin-top: 10px; font-weight: 600; color: var(--accent); min-height: 1.2em; }
+  .card.lv-border-0 { border-color: var(--good); }
+  .card.lv-border-1 { border-color: var(--warning); }
+  .card.lv-border-2 { border-color: var(--serious); }
+  .card.lv-border-3 { border-color: var(--critical); }
+  .draft { display: inline-block; margin-top: 10px; font-size: 0.8rem; color: var(--text-2); border: 1px dashed var(--text-2); border-radius: 6px; padding: 2px 8px; }
+  .explain { background: var(--page); border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; margin-top: 4px; }
+  .explain code { font-size: 0.9em; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+
+  .chart-wrap { position: relative; }
+  .chart-wrap svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 6px 0 10px; font-size: 0.95rem; }
+  .legend .sw { display: inline-block; width: 22px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 2;
+  }
+  .tooltip .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .personas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+  @media (max-width: 1000px) { .personas { grid-template-columns: 1fr; } }
+  .persona { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; border-top: 5px solid var(--c); }
+  .persona h3 { margin: 0; font-size: 1.1rem; }
+  .persona .sub { color: var(--text-2); font-size: 0.9rem; margin: 2px 0 8px; }
+  .persona .big { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .persona .split { font-size: 0.9rem; color: var(--text-2); }
+  .assumptions { font-size: 0.85rem; color: var(--text-2); margin-top: 16px; }
+  .assumptions ul { margin: 4px 0; padding-left: 1.2em; }
+  table { border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  th, td { padding: 3px 10px; border-bottom: 1px solid var(--grid); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  footer { margin: 0 32px 28px; padding: 14px 18px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 0.95rem; }
+  footer strong { display: block; margin-bottom: 4px; }
+  footer p { margin: 4px 0; color: var(--text-2); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>UNHOOK · Risk skoru demosu</h1>
+  <p>Günlük telefon kullanımından 0–1 arası risk skoru ve kademeli müdahale</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" id="tab-calc" aria-selected="true" aria-controls="panel-calc">1 · Günlük risk hesaplayıcı</button>
+  <button role="tab" id="tab-sim" aria-selected="false" aria-controls="panel-sim">2 · 3 kullanıcı, 21 gün</button>
+</nav>
+
+<main>
+  <section class="panel" id="panel-calc" role="tabpanel" aria-labelledby="tab-calc">
+    <div class="calc">
+      <div>
+        <div class="presets">
+          <span>Hazır günler:</span>
+          <button class="chip" data-preset="sakin">Sakin gün</button>
+          <button class="chip" data-preset="gece">Gece kaydırma</button>
+          <button class="chip" data-preset="kritik">Kritik gün</button>
+        </div>
+        <div id="inputs"></div>
+        <fieldset>
+          <legend>Kişisel baz (ilk 14 gün)</legend>
+          <div class="row" style="grid-template-columns: auto 1fr;">
+            <label for="baseline">Baz profili</label>
+            <select id="baseline"></select>
+          </div>
+          <div class="explain" id="baseline-explain"></div>
+        </fieldset>
+      </div>
+
+      <div class="results" aria-live="polite">
+        <div class="score-line">
+          <div class="score"><span id="score">0,00</span><small>risk skoru (0–1)</small></div>
+          <div class="badge" id="badge"><span class="icon" id="badge-icon">✓</span><span id="badge-text">Normal</span></div>
+        </div>
+        <div class="gauge" id="gauge"></div>
+        <h2>Bileşen katkıları</h2>
+        <div id="components"></div>
+        <div class="total-note" id="total-note"></div>
+        <div id="intervention"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-sim" role="tabpanel" aria-labelledby="tab-sim" hidden>
+    <h2 style="margin-top:0">Üç sentetik kullanıcının 21 günlük risk eğrisi</h2>
+    <div class="legend" id="legend"></div>
+    <div class="chart-wrap" id="chart-wrap">
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+    <div class="personas" id="personas"></div>
+    <details>
+      <summary>Tablo görünümü (günlük skor ve seviye)</summary>
+      <div id="sim-table"></div>
+    </details>
+    <div class="assumptions" id="assumptions"></div>
+  </section>
+</main>
+
+<footer>
+  <strong>Kural tabanlı risk skoru (src/risk.py), sentetik girdi. Gerçek kullanıcı verisi kullanılmaz.</strong>
+  <p id="footer-detail"></p>
+</footer>
+
+<script id="risk-core">
+// config/risk_thresholds.json (birebir kopya)
+const UNHOOK_CONFIG = {
+  "quantiles": [0.9, 0.97, 0.995],
+  "levels": ["Dikkat", "Yüksek", "Kritik"],
+  "thresholds": [0.3404, 0.5418, 0.7375],
+  "params": {
+    "PTS": {"cat": 20, "sleep": 25, "dev": 20, "loop": 15},
+    "H_CAT": 3.0,
+    "W_CAT": {"kumar_h": 1.0, "oyun_h": 1.0, "sosyal_video_h": 0.7, "genel_web_h": 0.3, "iletisim_h": 0.15},
+    "H_SLEEP": 1.0,
+    "W_SLEEP": {"kumar_sleep_h": 1.2, "oyun_sleep_h": 1.2, "sosyal_video_sleep_h": 1.0,
+                "genel_web_sleep_h": 0.6, "iletisim_sleep_h": 0.8, "dusuk_sleep_h": 0.3},
+    "BASE_DAYS": 14,
+    "LOOP": {"re_lo": 3, "re_hi": 15, "bout_lo": 30, "bout_hi": 90}
+  },
+  "n_participant_days": 7394,
+  "n_participants": 274
+};
+// src/risk.py modül sabitleri
+const RISK_CONSTANTS = {MAD_TO_SD: 1.4826, MAD_FLOOR_H: 0.5, Z_FULL: 3};
+const LEVELS = ["Normal", "Dikkat", "Yüksek", "Kritik"];
+const COMPONENTS = ["cat_pts", "sleep_pts", "dev_pts", "loop_pts"];
+
+function clip(value, lo, hi) {
+  return Math.min(Math.max(value, lo), hi);
+}
+
+function ramp(value, start, full) {
+  return clip((value - start) / (full - start), 0, 1);
+}
+
+function weightedHours(day, weights) {
+  let total = 0;
+  for (const [col, weight] of Object.entries(weights)) total += weight * day[col];
+  return total;
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function personalBaseline(days, baseDays) {
+  const base = days.slice(0, baseDays).map(d => d.screen_h);
+  const med = median(base);
+  const mad = median(base.map(h => Math.abs(h - med)));
+  return {median: med, mad: mad};
+}
+
+// risk.py compute_components: tek bir kişinin tarihe göre sıralı günleri
+function computeComponents(days, p = UNHOOK_CONFIG.params) {
+  const c = RISK_CONSTANTS;
+  const pts = p.PTS, loop = p.LOOP;
+  const totalPts = pts.cat + pts.sleep + pts.dev + pts.loop;
+  const base = personalBaseline(days, p.BASE_DAYS);
+  return days.map((day, dayIdx) => {
+    const catPts = pts.cat * clip(weightedHours(day, p.W_CAT) / p.H_CAT, 0, 1);
+    const sleepPts = pts.sleep * clip(weightedHours(day, p.W_SLEEP) / p.H_SLEEP, 0, 1);
+    const z = dayIdx >= p.BASE_DAYS
+      ? (day.screen_h - base.median) / (c.MAD_TO_SD * base.mad + c.MAD_FLOOR_H)
+      : 0.0;
+    const devPts = pts.dev * clip(z / c.Z_FULL, 0, 1);
+    const reentry = ramp(day.n_reentry, loop.re_lo, loop.re_hi);
+    const longBout = ramp(day.longest_bout_min, loop.bout_lo, loop.bout_hi);
+    const loopPts = pts.loop * clip(0.5 * reentry + 0.5 * longBout, 0, 1);
+    const risk = (catPts + sleepPts + devPts + loopPts) / totalPts;
+    return {...day, day_idx: dayIdx, z: z, cat_pts: catPts, sleep_pts: sleepPts,
+            dev_pts: devPts, loop_pts: loopPts, risk: risk};
+  });
+}
+
+// risk.py add_levels: pd.cut(risk, [-1, *th, 2], right=False)
+function levelIndex(risk, th = UNHOOK_CONFIG.thresholds) {
+  if (risk < th[0]) return 0;
+  if (risk < th[1]) return 1;
+  if (risk < th[2]) return 2;
+  return 3;
+}
+
+function levelOf(risk, th = UNHOOK_CONFIG.thresholds) {
+  return LEVELS[levelIndex(risk, th)];
+}
+</script>
+
+<script id="demo-data">
+// reports/cluster_profiles.csv (birebir kopya; ilk 14 günün küme ortalamaları)
+const CLUSTER_PROFILES = {
+  0: {n: 96, screen_h: 2.06, sleep_use_h: 0.04, oyun_h: 0.01, sosyal_video_h: 0.04, iletisim_h: 0.36,
+      genel_web_h: 0.32, n_sessions: 55.15, n_reentry: 0.11, longest_bout_min: 1.94,
+      sonraki_risk: 0.07, sonraki_uyari_payi: 0.02},
+  1: {n: 90, screen_h: 3.15, sleep_use_h: 0.08, oyun_h: 0.1, sosyal_video_h: 0.55, iletisim_h: 0.64,
+      genel_web_h: 0.45, n_sessions: 85.58, n_reentry: 3.06, longest_bout_min: 15.14,
+      sonraki_risk: 0.13, sonraki_uyari_payi: 0.07},
+  2: {n: 49, screen_h: 6.2, sleep_use_h: 0.41, oyun_h: 0.44, sosyal_video_h: 0.29, iletisim_h: 0.64,
+      genel_web_h: 1.48, n_sessions: 48.63, n_reentry: 1.06, longest_bout_min: 19.94,
+      sonraki_risk: 0.22, sonraki_uyari_payi: 0.23},
+  3: {n: 39, screen_h: 6.62, sleep_use_h: 0.32, oyun_h: 0.61, sosyal_video_h: 1.45, iletisim_h: 1.11,
+      genel_web_h: 1.31, n_sessions: 109.49, n_reentry: 11.95, longest_bout_min: 35.73,
+      sonraki_risk: 0.34, sonraki_uyari_payi: 0.46}
+};
+const PROFILE_NAMES = {0: "Hafif", 1: "Sosyal, kısa ve sık", 2: "Uzun oturum, gece", 3: "Yoğun sosyal döngü"};
+
+const INPUT_KEYS = ["kumar_h", "oyun_h", "sosyal_video_h", "genel_web_h", "iletisim_h",
+                    "kumar_sleep_h", "oyun_sleep_h", "sosyal_video_sleep_h", "genel_web_sleep_h",
+                    "iletisim_sleep_h", "dusuk_sleep_h", "n_reentry", "longest_bout_min", "screen_h"];
+
+// Sekme 1: kişisel baz = profilin ortalama ekran süresi x 14 sabit çarpan (ortanca 1,00; MAD 0,10)
+const BASELINE_MULTIPLIERS = [1.00, 0.85, 1.10, 0.95, 1.20, 0.70, 1.05, 0.90, 1.30, 1.00, 0.80, 1.15, 0.95, 1.05];
+
+function emptyDay() {
+  const day = {};
+  for (const key of INPUT_KEYS) day[key] = 0;
+  return day;
+}
+
+function baselineScreenHours(cluster) {
+  return BASELINE_MULTIPLIERS.map(m => CLUSTER_PROFILES[cluster].screen_h * m);
+}
+
+// 14 baz günü (yalnızca ekran süresi dolu) + bugün; bugün day_idx = 14 olur
+function buildCalculatorDays(cluster, today) {
+  const days = baselineScreenHours(cluster).map(h => ({...emptyDay(), screen_h: h}));
+  days.push({...emptyDay(), ...today});
+  return days;
+}
+
+const CALC_PRESETS = {
+  sakin: {kumar_h: 0, oyun_h: 0.1, sosyal_video_h: 0.55, genel_web_h: 0.45, iletisim_h: 0.65,
+          kumar_sleep_h: 0, oyun_sleep_h: 0, sosyal_video_sleep_h: 0.05, genel_web_sleep_h: 0,
+          iletisim_sleep_h: 0, dusuk_sleep_h: 0.05, n_reentry: 3, longest_bout_min: 15, screen_h: 3.2},
+  gece: {kumar_h: 0, oyun_h: 0.1, sosyal_video_h: 2.5, genel_web_h: 0.6, iletisim_h: 0.7,
+         kumar_sleep_h: 0, oyun_sleep_h: 0, sosyal_video_sleep_h: 1.0, genel_web_sleep_h: 0.2,
+         iletisim_sleep_h: 0.1, dusuk_sleep_h: 0.1, n_reentry: 8, longest_bout_min: 50, screen_h: 4.5},
+  kritik: {kumar_h: 0, oyun_h: 1.0, sosyal_video_h: 3.5, genel_web_h: 0.8, iletisim_h: 0.8,
+           kumar_sleep_h: 0, oyun_sleep_h: 0.3, sosyal_video_sleep_h: 1.2, genel_web_sleep_h: 0.2,
+           iletisim_sleep_h: 0.1, dusuk_sleep_h: 0.1, n_reentry: 12, longest_bout_min: 70, screen_h: 8.0}
+};
+
+// Sekme 2: küme ortalamalarından sentetik kullanıcılar
+const SIM = {DAYS: 21, DAY_SIGMA: 0.45, FEATURE_SIGMA: 0.25, SLEEP_SIGMA: 0.6};
+const PERSONAS = [
+  {key: "A", cluster: 0, seed: 2026, color: "var(--series-1)"},
+  {key: "B", cluster: 2, seed: 2027, color: "var(--series-2)"},
+  {key: "C", cluster: 3, seed: 2028, color: "var(--series-3)"}
+];
+const SIM_GROUPS = {oyun_h: "oyun_sleep_h", sosyal_video_h: "sosyal_video_sleep_h",
+                    iletisim_h: "iletisim_sleep_h", genel_web_h: "genel_web_sleep_h"};
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussian(rng) {
+  let u = 0;
+  while (u === 0) u = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
+}
+
+function lognormal(rng, sigma) {
+  return Math.exp(sigma * gaussian(rng) - sigma * sigma / 2);   // ortalaması 1
+}
+
+function buildPersonaDays(persona) {
+  const prof = CLUSTER_PROFILES[persona.cluster];
+  const rng = mulberry32(persona.seed);
+  const shares = {};
+  let used = 0;
+  for (const g of Object.keys(SIM_GROUPS)) { shares[g] = prof[g] / prof.screen_h; used += shares[g]; }
+  const lowShare = Math.max(0, 1 - used);
+  const days = [];
+  for (let i = 0; i < SIM.DAYS; i++) {
+    const dayFactor = lognormal(rng, SIM.DAY_SIGMA);
+    const day = emptyDay();
+    day.screen_h = prof.screen_h * dayFactor * lognormal(rng, SIM.FEATURE_SIGMA);
+    for (const g of Object.keys(SIM_GROUPS)) day[g] = prof[g] * dayFactor * lognormal(rng, SIM.FEATURE_SIGMA);
+    const sleepUse = prof.sleep_use_h * dayFactor * lognormal(rng, SIM.SLEEP_SIGMA);
+    for (const [g, sleepKey] of Object.entries(SIM_GROUPS)) day[sleepKey] = sleepUse * shares[g];
+    day.dusuk_sleep_h = sleepUse * lowShare;
+    day.n_reentry = Math.round(prof.n_reentry * dayFactor * lognormal(rng, SIM.FEATURE_SIGMA));
+    day.longest_bout_min = prof.longest_bout_min * dayFactor * lognormal(rng, SIM.FEATURE_SIGMA);
+    days.push(day);
+  }
+  return days;
+}
+</script>
+
+<script>
+(function () {
+  const P = UNHOOK_CONFIG.params;
+  const TH = UNHOOK_CONFIG.thresholds;
+  const LEVEL_ICONS = ["✓", "!", "!!", "⚠"];
+  const COMP_INFO = {
+    cat_pts: {name: "Riskli kategori", max: P.PTS.cat},
+    sleep_pts: {name: "Uyku penceresi", max: P.PTS.sleep},
+    dev_pts: {name: "Kişisel sapma", max: P.PTS.dev},
+    loop_pts: {name: "Döngü", max: P.PTS.loop}
+  };
+  const TOTAL_PTS = P.PTS.cat + P.PTS.sleep + P.PTS.dev + P.PTS.loop;
+  const LABELS = {
+    kumar_h: "Kumar / bahis", oyun_h: "Oyun", sosyal_video_h: "Sosyal medya / video",
+    genel_web_h: "Genel web / tarayıcı", iletisim_h: "İletişim / mesajlaşma",
+    kumar_sleep_h: "Kumar / bahis", oyun_sleep_h: "Oyun", sosyal_video_sleep_h: "Sosyal medya / video",
+    genel_web_sleep_h: "Genel web / tarayıcı", iletisim_sleep_h: "İletişim / mesajlaşma",
+    dusuk_sleep_h: "Düşük riskli (sistem, araç vb.)",
+    n_reentry: "Riskli kategoriye geri dönüş (15 dk içinde)",
+    longest_bout_min: "En uzun kesintisiz riskli kullanım",
+    screen_h: "Bugünkü toplam ekran süresi"
+  };
+  const SHORT = {kumar_h: "kumar", oyun_h: "oyun", sosyal_video_h: "sosyal/video", genel_web_h: "genel web",
+                 iletisim_h: "iletişim", kumar_sleep_h: "kumar", oyun_sleep_h: "oyun",
+                 sosyal_video_sleep_h: "sosyal/video", genel_web_sleep_h: "genel web",
+                 iletisim_sleep_h: "iletişim", dusuk_sleep_h: "düşük riskli"};
+
+  const fmt = (x, d = 2) => x.toFixed(d).replace(".", ",");
+  const pct = x => "%" + Math.round(x * 100);
+  const weightList = w => Object.entries(w).map(([k, v]) => `${SHORT[k]} ${String(v).replace(".", ",")}`).join(" · ");
+
+  const GROUPS = [
+    {title: "Gün içi kullanım (saat)",
+     hint: `Ağırlıklar: ${weightList(P.W_CAT)}. Ağırlıklı toplam ${fmt(P.H_CAT, 0)} saate ulaşınca bileşen tam puan alır (${P.PTS.cat}).`,
+     fields: [["kumar_h", 4, 0.05], ["oyun_h", 6, 0.05], ["sosyal_video_h", 8, 0.05], ["genel_web_h", 8, 0.05], ["iletisim_h", 8, 0.05]]},
+    {title: "Kişinin kendi uyku penceresinde kullanım (saat)",
+     hint: `Ağırlıklar: ${weightList(P.W_SLEEP)}. Ağırlıklı toplam ${fmt(P.H_SLEEP, 0)} saate ulaşınca tam puan (${P.PTS.sleep}).`,
+     fields: [["kumar_sleep_h", 2, 0.05], ["oyun_sleep_h", 2, 0.05], ["sosyal_video_sleep_h", 3, 0.05], ["genel_web_sleep_h", 3, 0.05], ["iletisim_sleep_h", 3, 0.05], ["dusuk_sleep_h", 3, 0.05]]},
+    {title: "Döngü",
+     hint: `Geri dönüş ${P.LOOP.re_lo}'ten sonra puan almaya başlar, ${P.LOOP.re_hi}'te tam; en uzun nöbet ${P.LOOP.bout_lo} dk'dan sonra başlar, ${P.LOOP.bout_hi} dk'da tam. İkisinin ortalaması × ${P.PTS.loop} puan.`,
+     fields: [["n_reentry", 30, 1], ["longest_bout_min", 180, 5]]},
+    {title: "Ekran süresi",
+     hint: "Kişisel sapma bileşeninin girdisi; aşağıdaki kişisel bazla karşılaştırılır.",
+     fields: [["screen_h", 16, 0.1]]}
+  ];
+
+  const state = {...CALC_PRESETS.sakin};
+  let baselineCluster = 1;
+  const outputs = {};
+  const sliders = {};
+
+  function unitText(key, v) {
+    if (key === "n_reentry") return `${Math.round(v)} kez`;
+    if (key === "longest_bout_min") return `${Math.round(v)} dk`;
+    return `${fmt(v)} sa`;
+  }
+
+  function buildInputs() {
+    const host = document.getElementById("inputs");
+    for (const g of GROUPS) {
+      const fs = document.createElement("fieldset");
+      fs.innerHTML = `<legend>${g.title}</legend><div class="hint">${g.hint}</div>`;
+      for (const [key, max, step] of g.fields) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<label for="in-${key}">${LABELS[key]}</label><output id="out-${key}"></output>
+          <input type="range" id="in-${key}" min="0" max="${max}" step="${step}" value="${state[key]}">`;
+        fs.appendChild(row);
+        const input = row.querySelector("input");
+        input.addEventListener("input", () => { state[key] = parseFloat(input.value); update(); });
+        sliders[key] = input;
+        outputs[key] = row.querySelector("output");
+      }
+      if (g.fields[0][0] === "screen_h") {
+        const w = document.createElement("div");
+        w.className = "warn-inline"; w.id = "screen-warn";
+        fs.appendChild(w);
+      }
+      host.appendChild(fs);
+    }
+    const sel = document.getElementById("baseline");
+    for (const k of Object.keys(CLUSTER_PROFILES)) {
+      const o = document.createElement("option");
+      o.value = k;
+      o.textContent = `Profil ${k} · ${PROFILE_NAMES[k]} (ortalama ${fmt(CLUSTER_PROFILES[k].screen_h)} sa/gün)`;
+      sel.appendChild(o);
+    }
+    sel.value = String(baselineCluster);
+    sel.addEventListener("change", () => { baselineCluster = Number(sel.value); update(); });
+    document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+      Object.assign(state, CALC_PRESETS[b.dataset.preset]);
+      for (const key of Object.keys(sliders)) sliders[key].value = state[key];
+      update();
+    }));
+  }
+
+  function gaugeSvg(risk) {
+    const W = 600, H = 74, x0 = 10, x1 = 590, y = 18, h = 22;
+    const sx = v => x0 + (x1 - x0) * v;
+    const edges = [0, ...TH, 1];
+    const zoneColors = ["var(--good)", "var(--warning)", "var(--serious)", "var(--critical)"];
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Risk skoru ${fmt(risk)}, eşikler ${TH.map(t => fmt(t, 4)).join(", ")}">`;
+    for (let i = 0; i < 4; i++) {
+      s += `<rect x="${sx(edges[i]) + (i ? 1 : 0)}" y="${y}" width="${sx(edges[i + 1]) - sx(edges[i]) - (i ? 1 : 0)}" height="${h}" fill="${zoneColors[i]}" opacity="0.28"/>`;
+    }
+    TH.forEach((t, i) => {
+      s += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${y - 4}" y2="${y + h + 4}" stroke="var(--text-2)" stroke-width="1.5"/>`;
+      s += `<text x="${sx(t)}" y="${y + h + 22}" font-size="15" text-anchor="middle" fill="var(--text-2)">${LEVELS[i + 1]} ${fmt(t, 4)}</text>`;
+    });
+    s += `<text x="${x0}" y="${y + h + 22}" font-size="15" fill="var(--text-2)">0</text>`;
+    s += `<text x="${x1}" y="${y + h + 22}" font-size="15" text-anchor="end" fill="var(--text-2)">1</text>`;
+    const mx = sx(Math.min(Math.max(risk, 0), 1));
+    s += `<path d="M${mx - 9},${y - 12} L${mx + 9},${y - 12} L${mx},${y + 1} Z" fill="var(--text)"/>`;
+    s += `<line x1="${mx}" x2="${mx}" y1="${y}" y2="${y + h}" stroke="var(--text)" stroke-width="3"/>`;
+    return s + "</svg>";
+  }
+
+  function interventionHtml(lv, today) {
+    const top = COMPONENTS.map(c => [c, today[c] / COMP_INFO[c].max]).sort((a, b) => b[1] - a[1])[0][0];
+    const reason = `En büyük katkı: <b>${COMP_INFO[top].name}</b> (${fmt(today[top], 1)} / ${COMP_INFO[top].max} puan).`;
+    const draft = `<div class="draft">Tasarım taslağı – uygulama tarafı geliştirme aşamasında</div>`;
+    if (lv === 0) {
+      return `<div class="card lv-border-0"><h3><span class="badge lv-0" style="font-size:1rem;padding:2px 10px">✓</span>Müdahale yok</h3>
+        <p>Bugünkü kullanım eşiklerin altında. Uygulama arka planda yalnızca izler.</p>${draft}</div>`;
+    }
+    if (lv === 1) {
+      return `<div class="card lv-border-1"><h3><span class="badge lv-1" style="font-size:1rem;padding:2px 10px">!</span>Hafif hatırlatma</h3>
+        <p>“Bugün kullanımın her zamankinden yoğun görünüyor. Kısa bir mola ister misin?”</p>
+        <p class="hint">${reason} Kısıtlama yok; yalnızca tek bir bildirim.</p>${draft}</div>`;
+    }
+    if (lv === 2) {
+      return `<div class="card lv-border-2"><h3><span class="badge lv-2" style="font-size:1rem;padding:2px 10px">!!</span>İki adımlı sağlık odaklı uyarı</h3>
+        <div id="hitl-step1">
+          <p><b>Adım 1 · Bilgi:</b> Gece ekran kullanımı uykuyu geciktirebilir ve bölebilir; uzun süre öne eğik kullanım boyun ve bilekte zorlanmaya yol açabilir.</p>
+          <p class="hint">${reason}</p>
+          <div class="buttons"><button class="action primary" id="hitl-next">Anladım</button></div>
+        </div>
+        <div id="hitl-step2" hidden>
+          <p><b>Adım 2 · Seçim:</b> Şimdi ne yapmak istersin?</p>
+          <div class="buttons">
+            <button class="action primary" data-react="15 dakikalık mola seçildi">15 dk mola ver</button>
+            <button class="action" data-react="Devam etmek seçildi">Devam et</button>
+          </div>
+        </div>
+        <div class="feedback" id="hitl-feedback"></div>${draft}</div>`;
+    }
+    return `<div class="card lv-border-3"><h3><span class="badge lv-3" style="font-size:1rem;padding:2px 10px">⚠</span>Kademeli bant genişliği kısıtlama önerisi</h3>
+      <p class="hint">${reason}</p>
+      <ul class="steps">
+        <li><b>1. kademe:</b> riskli kategorilerde (sosyal/video, oyun, kumar) hafif yavaşlatma.</li>
+        <li><b>2. kademe:</b> risk sürerse daha belirgin yavaşlatma.</li>
+      </ul>
+      <p class="hint">Mesajlaşma, arama ve eğitim uygulamaları etkilenmez. Yalnızca alan adı okunur, sayfa içeriği okunmaz; veri cihazdan çıkmaz.</p>
+      <div class="buttons">
+        <button class="action primary" data-react="1. kademe kısıtlama onaylandı">Kısıtlamayı başlat</button>
+        <button class="action" data-react="Manuel iptal: kısıtlama uygulanmadı. Tercihin eşik ayarında dikkate alınır">Manuel iptal</button>
+      </div>
+      <div class="feedback" id="hitl-feedback"></div>${draft}</div>`;
+  }
+
+  let lastLevel = -1;
+  function update() {
+    for (const key of Object.keys(outputs)) outputs[key].textContent = unitText(key, state[key]);
+    const days = computeComponents(buildCalculatorDays(baselineCluster, state));
+    const today = days[days.length - 1];
+    const lv = levelIndex(today.risk);
+
+    document.getElementById("score").textContent = fmt(today.risk);
+    const badge = document.getElementById("badge");
+    badge.className = "badge lv-" + lv;
+    document.getElementById("badge-icon").textContent = LEVEL_ICONS[lv];
+    document.getElementById("badge-text").textContent = LEVELS[lv];
+    document.getElementById("gauge").innerHTML = gaugeSvg(today.risk);
+
+    document.getElementById("components").innerHTML = COMPONENTS.map(c => `
+      <div class="comp"><div class="name">${COMP_INFO[c].name}</div>
+        <div class="track" title="${fmt(today[c], 1)} / ${COMP_INFO[c].max}"><div class="fill" style="width:${100 * today[c] / COMP_INFO[c].max}%"></div></div>
+        <div class="val">${fmt(today[c], 1)} / ${COMP_INFO[c].max}</div></div>`).join("");
+    const sum = COMPONENTS.reduce((s, c) => s + today[c], 0);
+    document.getElementById("total-note").textContent =
+      `Toplam ${fmt(sum, 1)} / ${TOTAL_PTS} puan → skor = ${fmt(sum, 1)} ÷ ${TOTAL_PTS} = ${fmt(today.risk, 3)}`;
+
+    const catSum = ["kumar_h", "oyun_h", "sosyal_video_h", "genel_web_h", "iletisim_h"].reduce((s, k) => s + state[k], 0);
+    document.getElementById("screen-warn").textContent = catSum > state.screen_h
+      ? `Not: gün içi kategori saatleri toplamı (${fmt(catSum)} sa) ekran süresini aşıyor.` : "";
+
+    const base = personalBaseline(days, P.BASE_DAYS);
+    const denom = RISK_CONSTANTS.MAD_TO_SD * base.mad + RISK_CONSTANTS.MAD_FLOOR_H;
+    document.getElementById("baseline-explain").innerHTML = `
+      Kişinin ilk ${P.BASE_DAYS} gününün ekran süresi bir “normal” aralık olarak saklanır. Bu demoda baz,
+      seçilen profilin ortalama ekran süresinin ${P.BASE_DAYS} sabit çarpanla (${fmt(Math.min(...BASELINE_MULTIPLIERS))}–${fmt(Math.max(...BASELINE_MULTIPLIERS))})
+      çoğaltılmasıyla kurulan sentetik ${P.BASE_DAYS} gündür: <b>ortanca ${fmt(base.median)} sa</b>, <b>MAD ${fmt(base.mad)} sa</b>.<br>
+      Bugünkü sapma: z = (bugün − ortanca) ÷ (${fmt(RISK_CONSTANTS.MAD_TO_SD, 4)} × MAD + ${fmt(RISK_CONSTANTS.MAD_FLOOR_H, 1)})
+      = (${fmt(state.screen_h)} − ${fmt(base.median)}) ÷ ${fmt(denom, 3)} = <b>${fmt(today.z)}</b>.
+      Puan = ${P.PTS.dev} × z ÷ ${RISK_CONSTANTS.Z_FULL} (0 ile ${P.PTS.dev} arasında); yalnızca bazın üstü sayılır.
+      <details><summary>Baz günleri</summary>${baselineScreenHours(baselineCluster).map(h => fmt(h)).join(" · ")} sa</details>`;
+
+    if (lv !== lastLevel) {
+      document.getElementById("intervention").innerHTML = interventionHtml(lv, today);
+      wireIntervention();
+      lastLevel = lv;
+    } else {
+      const hint = document.querySelector("#intervention .hint");
+      if (hint && lv > 0) {
+        const fresh = document.createElement("div");
+        fresh.innerHTML = interventionHtml(lv, today);
+        const freshHint = fresh.querySelector(".hint");
+        if (freshHint) hint.innerHTML = freshHint.innerHTML;
+      }
+    }
+  }
+
+  function wireIntervention() {
+    const next = document.getElementById("hitl-next");
+    if (next) next.addEventListener("click", () => {
+      document.getElementById("hitl-step1").hidden = true;
+      document.getElementById("hitl-step2").hidden = false;
+    });
+    document.querySelectorAll("#intervention [data-react]").forEach(b => b.addEventListener("click", () => {
+      document.getElementById("hitl-feedback").textContent = `${b.dataset.react}. Tepki kaydedildi (taslak).`;
+    }));
+  }
+
+  // ---------- Sekme 2 ----------
+  const sim = PERSONAS.map(p => {
+    const scored = computeComponents(buildPersonaDays(p));
+    const levels = scored.map(d => levelIndex(d.risk));
+    return {...p, prof: CLUSTER_PROFILES[p.cluster], days: scored, levels,
+            flagged: levels.filter(l => l > 0).length,
+            byLevel: [1, 2, 3].map(l => levels.filter(x => x === l).length)};
+  });
+
+  function buildChart() {
+    const W = 1000, H = 430, m = {l: 64, r: 170, t: 18, b: 52};
+    const n = SIM.DAYS;
+    const sx = i => m.l + (W - m.l - m.r) * i / (n - 1);
+    const sy = v => m.t + (H - m.t - m.b) * (1 - v);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Üç sentetik kullanıcının 21 günlük risk skoru">`;
+    const baseEnd = (sx(P.BASE_DAYS - 1) + sx(P.BASE_DAYS)) / 2;
+    s += `<rect x="${m.l}" y="${m.t}" width="${baseEnd - m.l}" height="${H - m.t - m.b}" fill="var(--track)" opacity="0.7"/>`;
+    s += `<text x="${m.l + 10}" y="${m.t + 22}" font-size="15" fill="var(--text-2)">Kişisel baz dönemi (ilk ${P.BASE_DAYS} gün): sapma bileşeni 0</text>`;
+    for (let v = 0; v <= 1.0001; v += 0.2) {
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--grid)"/>`;
+      s += `<text x="${m.l - 10}" y="${sy(v) + 5}" font-size="15" text-anchor="end" fill="var(--text-2)">${fmt(v, 1)}</text>`;
+    }
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(0)}" y2="${sy(0)}" stroke="var(--axis)"/>`;
+    for (let i = 0; i < n; i++) {
+      if (i % 2 === 0 || i === n - 1) s += `<text x="${sx(i)}" y="${H - m.b + 22}" font-size="15" text-anchor="middle" fill="var(--text-2)">${i + 1}</text>`;
+    }
+    s += `<text x="${(m.l + W - m.r) / 2}" y="${H - 8}" font-size="15" text-anchor="middle" fill="var(--text-2)">Gün</text>`;
+    const thColors = ["var(--warning)", "var(--serious)", "var(--critical)"];
+    TH.forEach((t, i) => {
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(t)}" y2="${sy(t)}" stroke="${thColors[i]}" stroke-width="2" stroke-dasharray="7 5"/>`;
+    });
+    for (const p of sim) {
+      const pts = p.days.map((d, i) => `${sx(i)},${sy(d.risk)}`).join(" ");
+      s += `<polyline points="${pts}" fill="none" stroke="${p.color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+      p.days.forEach((d, i) => {
+        const flagged = p.levels[i] > 0;
+        s += `<circle cx="${sx(i)}" cy="${sy(d.risk)}" r="${flagged ? 6 : 4}" fill="${flagged ? p.color : "var(--surface)"}" stroke="${flagged ? "var(--surface)" : p.color}" stroke-width="2"/>`;
+      });
+    }
+    // sağ kenar etiketleri (eşikler + kullanıcılar): çakışmasın diye en az GAP px aralık
+    const GAP = 20, top = m.t + 8, bottom = H - m.b;
+    const labels = [
+      ...TH.map((t, i) => ({y: sy(t), text: `${LEVELS[i + 1]} ${fmt(t, 4)}`, weight: 400, fill: "var(--text-2)", size: 14})),
+      ...sim.map(p => ({y: sy(p.days[n - 1].risk), text: `Kullanıcı ${p.key}`, weight: 700, fill: "var(--text)", size: 15}))
+    ].sort((a, b) => a.y - b.y);
+    for (let i = 0; i < labels.length; i++) labels[i].ly = Math.max(labels[i].y, i ? labels[i - 1].ly + GAP : top);
+    for (let i = labels.length - 1; i >= 0; i--) labels[i].ly = Math.min(labels[i].ly, i < labels.length - 1 ? labels[i + 1].ly - GAP : bottom);
+    for (const l of labels) {
+      s += `<text x="${W - m.r + 10}" y="${l.ly + 5}" font-size="${l.size}" font-weight="${l.weight}" fill="${l.fill}">${l.text}</text>`;
+    }
+    s += `<line id="crosshair" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-2)" stroke-width="1" visibility="hidden"/>`;
+    s += `<rect id="hover" x="${m.l - 10}" y="${m.t}" width="${W - m.l - m.r + 20}" height="${H - m.t - m.b}" fill="transparent"/>`;
+    s += "</svg>";
+    const wrap = document.getElementById("chart-wrap");
+    wrap.insertAdjacentHTML("beforeend", s);
+
+    const svg = wrap.querySelector("svg");
+    const hover = svg.querySelector("#hover");
+    const cross = svg.querySelector("#crosshair");
+    const tip = document.getElementById("tooltip");
+    hover.addEventListener("mousemove", ev => {
+      const pt = svg.createSVGPoint();
+      pt.x = ev.clientX; pt.y = ev.clientY;
+      const local = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const i = Math.max(0, Math.min(n - 1, Math.round((local.x - m.l) / ((W - m.l - m.r) / (n - 1)))));
+      cross.setAttribute("x1", sx(i)); cross.setAttribute("x2", sx(i));
+      cross.setAttribute("visibility", "visible");
+      tip.innerHTML = `<b>Gün ${i + 1}</b>${i < P.BASE_DAYS ? " · baz dönemi" : ""}<br>` + sim.map(p =>
+        `<span class="sw" style="background:${p.color}"></span>Kullanıcı ${p.key}: ${fmt(p.days[i].risk)} · ${LEVELS[p.levels[i]]}`).join("<br>");
+      tip.style.display = "block";
+      const rect = wrap.getBoundingClientRect();
+      let left = ev.clientX - rect.left + 16;
+      if (left + tip.offsetWidth > rect.width) left = ev.clientX - rect.left - tip.offsetWidth - 16;
+      tip.style.left = left + "px";
+      tip.style.top = (ev.clientY - rect.top - tip.offsetHeight / 2) + "px";
+    });
+    hover.addEventListener("mouseleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+
+    document.getElementById("legend").innerHTML = sim.map(p =>
+      `<span><span class="sw" style="background:${p.color}"></span>Kullanıcı ${p.key} · ${PROFILE_NAMES[p.cluster]}</span>`).join("") +
+      `<span class="hint" style="margin:0">Dolu nokta = uyarı alınan gün (Dikkat veya üstü)</span>`;
+
+    document.getElementById("personas").innerHTML = sim.map(p => `
+      <div class="persona" style="--c:${p.color}">
+        <h3>Kullanıcı ${p.key} · ${PROFILE_NAMES[p.cluster]}</h3>
+        <div class="sub">Profil ${p.cluster} ortalamaları: ekran ${fmt(p.prof.screen_h)} sa, sosyal/video ${fmt(p.prof.sosyal_video_h)} sa,
+          uyku penceresinde ${fmt(p.prof.sleep_use_h)} sa, günde ${fmt(p.prof.n_reentry, 1)} geri dönüş</div>
+        <div><span class="big">${p.flagged} / ${SIM.DAYS}</span> gün uyarı</div>
+        <div class="split">Dikkat ${p.byLevel[0]} · Yüksek ${p.byLevel[1]} · Kritik ${p.byLevel[2]}</div>
+        <div class="split" style="margin-top:6px">Gerçek veride bu profil (n=${p.prof.n}): baz sonrası uyarılı gün payı ${pct(p.prof.sonraki_uyari_payi)}</div>
+      </div>`).join("");
+
+    let t = `<table><thead><tr><th>Gün</th>${sim.map(p => `<th>Kullanıcı ${p.key} skor</th><th>seviye</th>`).join("")}</tr></thead><tbody>`;
+    for (let i = 0; i < n; i++) {
+      t += `<tr><td>${i + 1}${i < P.BASE_DAYS ? " (baz)" : ""}</td>${sim.map(p => `<td>${fmt(p.days[i].risk, 3)}</td><td>${LEVELS[p.levels[i]]}</td>`).join("")}</tr>`;
+    }
+    document.getElementById("sim-table").innerHTML = t + "</tbody></table>";
+
+    document.getElementById("assumptions").innerHTML = `<b>Varsayımlar</b><ul>
+      <li>Girdiler <code>reports/cluster_profiles.csv</code> içindeki küme ortalamalarından (ilk 14 günün ortalaması) türetildi. Kullanıcılar gerçek kişiler değildir.</li>
+      <li>Kumar saati CSV'de yok: 0 alındı.</li>
+      <li>CSV'de uyku penceresi kullanımı tek bir toplamdır: kategorilere gün içi paylarıyla orantılı bölündü; ekran süresinin kategorilere girmeyen kısmı “düşük riskli” sayıldı.</li>
+      <li>Günlük dalgalanma sabit tohumlu (${PERSONAS.map(p => p.seed).join(", ")}) log-normal rastgelelikle üretildi: gün etkisi σ=${fmt(SIM.DAY_SIGMA)}, özellik σ=${fmt(SIM.FEATURE_SIGMA)}, uyku penceresi σ=${fmt(SIM.SLEEP_SIGMA, 1)}; geri dönüş sayısı tam sayıya yuvarlandı. Tohumlar sonuçlara bakılmadan seçildi.</li>
+      <li>İlk ${P.BASE_DAYS} gün kişisel bazdır; bu günlerde sapma bileşeni 0'dır (src/risk.py ile aynı). Uyarı sayısı 21 günün tamamı üzerinden.</li>
+      <li>Sentetik eğriler gerçek verideki uyarı paylarını yeniden üretmek için ayarlanmadı; kartlardaki “gerçek veride” oranı yalnızca bağlam içindir.</li>
+    </ul>`;
+  }
+
+  // ---------- sekmeler ve alt not ----------
+  document.querySelectorAll('[role="tab"]').forEach(tab => tab.addEventListener("click", () => {
+    document.querySelectorAll('[role="tab"]').forEach(t => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+  }));
+  document.getElementById("footer-detail").textContent =
+    `Formül ve sabitler src/risk.py'den, eşikler config/risk_thresholds.json'dan (Dikkat ≥ ${fmt(TH[0], 4)} · Yüksek ≥ ${fmt(TH[1], 4)} · Kritik ≥ ${fmt(TH[2], 4)}; ` +
+    `${UNHOOK_CONFIG.n_participants} katılımcı, ${UNHOOK_CONFIG.n_participant_days.toLocaleString("tr-TR")} katılımcı-gün, 2016 verisi). ` +
+    `Skor ${TOTAL_PTS} puan üzerinden hesaplanır; bir kullanım örüntüsü göstergesidir, tanı değildir.`;
+
+  buildInputs();
+  update();
+  buildChart();
+})();
+</script>
+</body>
+</html>
