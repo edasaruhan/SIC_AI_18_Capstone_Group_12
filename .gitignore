@@ -11,3 +11,7 @@ mobile_phone_use/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+
+# Yerel araç ve sistem dosyaları
+.DS_Store
+.deepeval/
